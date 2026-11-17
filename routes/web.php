@@ -325,4 +325,6 @@ Route::get('/', function () {
 |
 */
 
+require base_path('App/Modules/Maintenance/routes/web.php');
+
 require __DIR__ . '/auth.php';
