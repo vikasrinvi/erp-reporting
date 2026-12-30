@@ -35,6 +35,35 @@ return [
 
     'connections' => [
 
+        /*
+        | ERP database, used only by the AI module. Every session is opened READ ONLY,
+        | so this connection cannot change ERP data even if the login has more rights.
+        */
+        'erp' => [
+            'driver' => 'mysql',
+            'host' => env('ERP_DB_HOST') ?: env('DB_HOST', '127.0.0.1'),
+            'port' => env('ERP_DB_PORT') ?: env('DB_PORT', '3306'),
+            'database' => env('ERP_DB_DATABASE') ?: env('DB_DATABASE', 'erp'),
+            'username' => env('ERP_DB_USERNAME') ?: env('DB_USERNAME', ''),
+            'password' => env('ERP_DB_PASSWORD') ?: env('DB_PASSWORD', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'strict' => false,
+            'engine' => null,
+            'options' => extension_loaded('pdo_mysql') ? [
+                PDO::MYSQL_ATTR_INIT_COMMAND => 'SET SESSION TRANSACTION READ ONLY',
+            ] : [],
+        ],
+
+        // Local file with monthly totals and forecasts. No server is needed.
+        'ai' => [
+            'driver' => 'sqlite',
+            'database' => storage_path('app/ai/ai.sqlite'),
+            'prefix' => '',
+            'foreign_key_constraints' => false,
+        ],
+
         'sqlite' => [
             'driver' => 'sqlite',
             'url' => env('DATABASE_URL'),

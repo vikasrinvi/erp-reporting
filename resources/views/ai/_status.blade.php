@@ -1,0 +1,2 @@
+@php($s = ['Make now' => ['bad', 'exclamation-octagon'], 'Make this month' => ['warn', 'clock'], 'Enough stock' => ['good', 'check-circle'], 'Too much stock' => ['', 'box-seam'], 'At risk' => ['bad', 'exclamation-octagon'], 'Inactive' => ['', 'pause-circle'], 'Growing' => ['good', 'graph-up-arrow'], 'High value' => ['good', 'star'], 'Low' => ['bad', 'reception-1'], 'Medium' => ['warn', 'reception-2'], 'High' => ['good', 'reception-4']][$v] ?? ['', 'dot'])
+<span class="st {{ $s[0] ? 'st-'.$s[0] : '' }}"><i class="bi bi-{{ $s[1] }}"></i>{{ $v }}</span>

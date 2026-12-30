@@ -7,12 +7,12 @@
     <title>@yield('title', 'ERP System')</title>
 
     <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        href="{{ asset('vendor/ai/bootstrap.min.css') }}"
         rel="stylesheet"
     >
 
     <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+        href="{{ asset('vendor/ai/bootstrap-icons.min.css') }}"
         rel="stylesheet"
     >
 
@@ -177,6 +177,16 @@
 
                     <li class="nav-item">
                         <a
+                            class="nav-link {{ request()->routeIs('ai.*') ? 'active' : '' }}"
+                            href="{{ route('ai.index') }}"
+                        >
+                            <i class="bi bi-stars me-1"></i>
+                            AI &amp; Analytics
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a
                             class="nav-link {{ request()->routeIs('inventory') ? 'active' : '' }}"
                             href="{{ route('inventory') }}"
                         >
@@ -311,7 +321,7 @@
 
 
 <script
-    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js">
+    src="{{ asset('vendor/ai/bootstrap.bundle.min.js') }}">
 </script>
 
 @stack('scripts')

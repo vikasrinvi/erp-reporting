@@ -17,3 +17,12 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
+
+# Company data and results must never reach GitHub
+*.sqlite
+*.sqlite-*
+*.sql.gz
+/storage/app/ai/*
+!/storage/app/ai/.gitignore
+/ml/.venv
+__pycache__/

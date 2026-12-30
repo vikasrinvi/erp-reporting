@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ReportLibraryController;
 use App\Http\Controllers\AsvReportController;
+use App\Http\Controllers\AiController;
 /*
 |--------------------------------------------------------------------------
 | Web Routes
@@ -101,6 +102,26 @@ Route::middleware('auth')->group(function () {
             ->name('asv');
     });
     
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | AI & Analytics
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('ai')->name('ai.')->controller(AiController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/production', 'production')->name('production');
+        Route::get('/materials', 'materials')->name('materials');
+        Route::get('/product/{item}', 'product')->name('product');
+        Route::get('/sales', 'sales')->name('sales');
+        Route::get('/marketing', 'marketing')->name('marketing');
+        Route::get('/assistant', 'assistant')->name('assistant');
+        Route::post('/assistant', 'ask')->middleware('throttle:60,1')->name('ask');
+        Route::get('/accuracy', 'accuracy')->name('accuracy');
+        Route::get('/check', 'check')->name('check');
+    });
 
 
     /*
