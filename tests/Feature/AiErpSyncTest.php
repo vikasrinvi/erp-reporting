@@ -128,6 +128,32 @@ class AiErpSyncTest extends TestCase
         $this->assertEquals(130, DB::connection('ai')->table('s_sales_item')->where('month', '2026-11')->sum('qty'));
     }
 
+    public function test_an_older_copy_with_missing_years_is_calculated_from_its_last_day(): void
+    {
+        config(['ai.first_year' => 2020]);
+        Carbon::setTestNow('2027-02-20');
+        (new ErpSync)->run();
+        $meta = DB::connection('ai')->table('s_meta')->pluck('value', 'key');
+        $this->assertSame('2026-11-30', $meta['synced_on']);
+        $this->assertStringContainsString('before 25-26 were not found', $meta['data_note']);
+        $this->assertEquals('2025-04', DB::connection('ai')->table('s_synced')->min('month'));
+
+        // Moving to another server must read every month again.
+        DB::connection('ai')->table('s_sales_item')->update(['qty' => 1]);
+        DB::connection('ai')->table('s_meta')->where('key', 'source')->update(['value' => 'another database']);
+        (new ErpSync)->run();
+        $this->assertEquals(60, DB::connection('ai')->table('s_sales_item')->where('month', '2026-02')->sum('qty'));
+        Carbon::setTestNow();
+    }
+
+    public function test_doctor_finds_the_tables(): void
+    {
+        config(['ai.database' => $this->file]);
+        $this->artisan('ai:doctor')->expectsOutputToContain('Ready')->assertExitCode(0);
+        DB::connection('erp_write')->statement('DROP TABLE acc_mast');
+        $this->artisan('ai:doctor')->expectsOutputToContain('acc_mast')->assertExitCode(1);
+    }
+
     public function test_erp_connection_cannot_write(): void
     {
         $this->expectException(\Illuminate\Database\QueryException::class);

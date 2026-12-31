@@ -31,7 +31,12 @@ php artisan serve
 
 Log in and open **AI & Analytics** in the menu. Pages show a yellow "Made-up data" line.
 
-## 4. Use the real ERP (office PC only)
+## 4. Use a local copy of the ERP database
+
+Run `php artisan ai:doctor --choose`. It looks at every database on your local MySQL, picks the one with ERP tables and lists what is missing.
+Then run `php artisan ai:refresh`. An older copy also works: everything is calculated as on its last sales day.
+
+## 5. Use the real ERP (office PC only)
 
 Put the read-only login in `.env`. Leave a value empty to use the matching `DB_` value.
 
@@ -43,13 +48,14 @@ ERP_DB_USERNAME=
 ERP_DB_PASSWORD=
 ```
 
+When the address changes, all months are read again, so local and real data are never mixed.
 Then, after office hours, run `php artisan ai:refresh`. The first run reads every month since April 2020.
 Later runs read only the latest months. On Windows you can double-click `refresh-ai.bat`.
 Use `php artisan ai:refresh --full` to read every month again.
 
 The connection is opened as READ ONLY, so it cannot change the ERP. Please still use a SELECT-only login.
 
-## 5. Check before you trust it
+## 6. Check before you trust it
 
 Open **Data check** and compare with the ERP's own reports:
 
@@ -61,7 +67,7 @@ Open **Data check** and compare with the ERP's own reports:
 
 Rules are in `config/ai.php`. After changing a sales rule, run `--full`.
 
-## 6. How it works
+## 7. How it works
 
 | Step | Where |
 |---|---|
@@ -76,7 +82,7 @@ Rules are in `config/ai.php`. After changing a sales rule, run `--full`.
 - **Party risk:** chance that a party's next 3 months fall below half of its 6-month average.
 - **Assistant:** matches your question with about 20 known kinds of questions, then runs one fixed query. It cannot invent a number. Questions it could not answer are kept in the local table `a_unanswered`.
 
-## 7. Keep company data safe
+## 8. Keep company data safe
 
 - Never upload `.env`, `storage/app/ai` or exported Excel files. Git already ignores the first two.
 - For your portfolio, use only `--demo` data and screenshots.

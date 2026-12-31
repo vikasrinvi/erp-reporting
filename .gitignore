@@ -28,4 +28,4 @@ backup.sql
 /ml/.venv
 __pycache__/
 /.venv
-/START-AI-DEMO.bat
+/START-AI.bat

@@ -18,6 +18,8 @@ class ErpSync
     private Carbon $today;
     /** @var array<string,bool> */
     private array $tables = [];
+    private ?int $currentYear = null;
+    private int $firstYear;
 
     public function __construct(private ?Closure $say = null)
     {
@@ -52,13 +54,18 @@ class ErpSync
         $this->erp = DB::connection('erp');
         $this->ai = DB::connection('ai');
         $this->today = ($today ?? Carbon::now('Asia/Kolkata'))->copy()->startOfDay();
+        $this->tables = [];
 
         foreach ($this->erp->select('SELECT table_name AS t FROM information_schema.tables WHERE table_schema = DATABASE()') as $row) {
             $this->tables[$row->t] = true;
         }
 
-        // Made-up data must never be mixed with real data.
-        if ($this->ai->table('s_meta')->where('key', 'demo')->value('value') === '1') {
+        $notes = $this->findPeriod($today === null);
+
+        // Made-up data, or months from another database, must never be mixed with this data.
+        $source = sha1(implode('|', array_map(fn ($k) => config("database.connections.erp.$k"), ['host', 'port', 'database'])));
+        $old = $this->ai->table('s_meta')->pluck('value', 'key');
+        if (($old['demo'] ?? '0') === '1' || ($old['source'] ?? $source) !== $source) {
             $full = true;
         }
         if ($full) {
@@ -69,6 +76,11 @@ class ErpSync
         $this->ai->table('s_log')->delete();
         // Until this run is complete, the file is marked as unfinished.
         $this->meta('complete', '0');
+        $this->meta('source', $source);
+        $this->meta('data_note', implode(' ', $notes));
+        foreach ($notes as $n) {
+            $this->log('note', $n);
+        }
 
         $this->masters();
         $this->sales();
@@ -84,6 +96,60 @@ class ErpSync
         $this->meta('plan_days', (string) config('ai.plan_days'));
         $this->meta('lead_days', (string) config('ai.lead_days'));
         $this->meta('complete', '1');
+    }
+
+    /**
+     * Finds which years this database holds and on which day it ends.
+     * A local copy can be older than today; the forecast must then start from its last day.
+     */
+    private function findPeriod(bool $adjust): array
+    {
+        $latest = function (string $table) {
+            $d = isset($this->tables[$table])
+                ? $this->erp->selectOne("SELECT MAX(VRDATE) d FROM `$table` WHERE TCODE = ? AND VRDATE <= ?", [config('ai.sale_tcode'), $this->today->format('Y-m-d')])->d
+                : null;
+
+            return $d ? Carbon::parse($d, 'Asia/Kolkata')->startOfDay() : null;
+        };
+        $notes = [];
+        $last = $latest(config('ai.current_tables.body'));
+        $this->currentYear = $last ? self::yearOf($last) : null;
+        foreach (config('ai.year_tables') as $year => $t) {
+            if ($year !== $this->currentYear && ($d = $latest($t['body'])) && self::yearOf($d) === $year && (! $last || $d > $last)) {
+                $last = $d;
+            }
+        }
+        if (! $last) {
+            throw new \RuntimeException('No sales were found in database "'.config('database.connections.erp.database').'". Run: php artisan ai:doctor');
+        }
+        if ($adjust && $last->diffInDays($this->today) > 10) {
+            $notes[] = 'This database has sales only up to '.$last->format('d M Y').'. Everything is calculated as on that day.';
+            $this->today = $last;
+        }
+
+        // Years must follow each other. A missing year in between would look like zero sales.
+        $year = self::yearOf($this->today);
+        while ($year - 1 >= config('ai.first_year') && $this->hasYear($year - 1)) {
+            $year--;
+        }
+        $this->firstYear = $year;
+        if ($year > config('ai.first_year')) {
+            $notes[] = 'Sales tables before '.self::yearLabel($year).' were not found, so history starts from there.';
+        }
+
+        return $notes;
+    }
+
+    private function yearTables(int $year): ?array
+    {
+        return $year === $this->currentYear ? config('ai.current_tables') : config("ai.year_tables.$year");
+    }
+
+    private function hasYear(int $year): bool
+    {
+        $t = $this->yearTables($year);
+
+        return $t && isset($this->tables[$t['body']], $this->tables[$t['head']]);
     }
 
     /** Optional parts: a missing table or column is reported, it does not stop the sync. */
@@ -160,7 +226,7 @@ class ErpSync
         $again = $this->today->copy()->startOfMonth()->subMonths(config('ai.refresh_months'))->format('Y-m');
         $partyItemFrom = $this->today->copy()->startOfMonth()->subMonths(12)->format('Y-m');
 
-        $month = Carbon::create(config('ai.first_year'), 4, 1, 0, 0, 0, 'Asia/Kolkata');
+        $month = Carbon::create($this->firstYear, 4, 1, 0, 0, 0, 'Asia/Kolkata');
         while ($month <= $this->today) {
             $key = $month->format('Y-m');
             if (! isset($done[$key]) || $key >= $again) {
@@ -176,11 +242,7 @@ class ErpSync
     {
         $key = $month->format('Y-m');
         $year = self::yearOf($month);
-        $t = config("ai.year_tables.$year") ?? config('ai.current_tables');
-        // The current year is always in the current tables until the year is closed.
-        if ($year === self::yearOf($this->today)) {
-            $t = config('ai.current_tables');
-        }
+        $t = $this->yearTables($year) ?? config('ai.current_tables');
         $this->need([$t['body'], $t['head']]);
         $from = $month->format('Y-m-d');
         $to = $month->copy()->addMonth()->format('Y-m-d');
@@ -275,8 +337,13 @@ class ErpSync
     {
         $this->ai->table('s_returns')->delete();
         $list = config('ai.return_tables');
-        $list[self::yearOf($this->today)] = config('ai.return_current');
+        if ($this->currentYear) {
+            $list[$this->currentYear] = config('ai.return_current');
+        }
         foreach ($list as $year => $table) {
+            if ($year < $this->firstYear || $year > self::yearOf($this->today)) {
+                continue;
+            }
             if (! isset($this->tables[$table])) {
                 $this->log('note', "Table $table was not found, so returns of ".self::yearLabel($year).' are not shown.');
                 continue;
@@ -365,10 +432,9 @@ class ErpSync
         $this->ai->table('s_table_check')->delete();
         $list = [];
         $now = self::yearOf($this->today);
-        for ($y = config('ai.first_year'); $y < $now; $y++) {
-            $list[$y] = (config("ai.year_tables.$y") ?? config('ai.current_tables'))['body'];
+        for ($y = $this->firstYear; $y <= $now; $y++) {
+            $list[$y] = ($this->yearTables($y) ?? config('ai.current_tables'))['body'];
         }
-        $list[$now] = config('ai.current_tables')['body'];
         foreach ($list as $year => $table) {
             $r = $this->erp->selectOne(
                 "SELECT SUM(VRDATE >= ? AND VRDATE < ?) in_year, SUM(VRDATE IS NULL OR VRDATE < ? OR VRDATE >= ?) outside FROM `$table`",

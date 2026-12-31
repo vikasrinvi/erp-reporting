@@ -54,6 +54,9 @@
         @elseif (($meta['complete'] ?? '1') !== '1')
             <div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-2"></i>The last data refresh did not finish. These are the earlier results, for {{ \App\Services\Ai\Fmt::date($summary['calculated_for']) }}.</div>
         @endif
+        @if (! empty($meta['data_note']) && ($summary['demo'] ?? '0') !== '1')
+            <div class="alert alert-info"><i class="bi bi-info-circle me-2"></i>{{ $meta['data_note'] }}</div>
+        @endif
         @if (! empty($summary['notes']))
             <div class="alert alert-warning">@foreach (explode("\n", $summary['notes']) as $note)<div><i class="bi bi-exclamation-triangle me-2"></i>{{ $note }}</div>@endforeach</div>
         @endif
