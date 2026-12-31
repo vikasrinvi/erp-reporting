@@ -17,6 +17,7 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
+backup.sql
 
 # Company data and results must never reach GitHub
 *.sqlite
@@ -26,3 +27,5 @@ yarn-error.log
 !/storage/app/ai/.gitignore
 /ml/.venv
 __pycache__/
+/.venv
+/START-AI-DEMO.bat

@@ -7,8 +7,8 @@
 
 return [
 
-    // Python program used for the forecasts. On Windows this can be a full path to python.exe.
-    'python' => env('AI_PYTHON', 'python'),
+    // Python program used for the forecasts. If AI_PYTHON is empty, the project's own .venv is used first.
+    'python' => env('AI_PYTHON') ?: (collect([base_path('.venv/Scripts/python.exe'), base_path('.venv/bin/python')])->first(fn ($f) => is_file($f)) ?: 'python'),
 
     // Local results file. It stays on this computer and is ignored by git.
     'database' => storage_path('app/ai/ai.sqlite'),

@@ -20,7 +20,7 @@ pip install -r ml/requirements.txt
 ```
 
 On a new computer also run `copy .env.example .env` (Mac: `cp`) and `php artisan key:generate`.
-If Python is not found later, write its full path in `.env`, for example `AI_PYTHON=C:\Python312\python.exe` (Mac: `AI_PYTHON=python3`).
+The module uses the `.venv` folder of the project if there is one. If Python is still not found, write its full path in `.env`, for example `AI_PYTHON=C:\Python312\python.exe` (Mac: `AI_PYTHON=python3`).
 
 ## 3. Try it with made-up data (safe on a personal laptop)
 
